@@ -1,0 +1,9 @@
+{
+  "appId": "com.aipresenter.app",
+  "appName": "AI Presenter",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

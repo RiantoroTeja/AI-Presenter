@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Presenter</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="vendor/capacitor.js"></script>
+<style>
+/* VOICE: calm, confident stagecraft; a working tool for a live room.
+   IDEA: green room + stage monitor: set up backstage, then the slide goes up on a dark stage with live captions.
+   PICTURE: the slide itself, large, with the teleprompter caption and a mic that turns brick when listening.
+   COLOUR and TYPE: stone, black and white panels, brick for "live"; Schibsted Grotesk throughout.
+   LAYOUT: setup in two calm columns, script review as a ruled list, stage full-bleed. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--panel:light-dark(#ffffff,#211e1b);--line:light-dark(#cfcac2,#3a3530);--mute:light-dark(#5e5850,#a9a197);--soft:light-dark(#f6f4f1,#1b1916);--brick:#c8371e;--brick-ink:light-dark(#a82a14,#ff7a5c);--ok:light-dark(#1f7a4a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+h2{font-size:22px;line-height:1.2;margin:0 0 14px}
+.lede{margin:0;max-width:64ch;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--panel);white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.chip.on i{background:var(--ok)}.chip.off{color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,28px)}
+.drop{display:grid;place-items:center;text-align:center;aspect-ratio:16/9;border:2px dashed var(--line);border-radius:12px;padding:20px;cursor:pointer;background:var(--soft);transition:border-color .2s}
+.drop.over,.drop:focus-within{border-color:var(--brick)}
+.drop strong{display:block;font-size:clamp(20px,2.4vw,26px);line-height:1.2;margin:10px 0 6px}
+.drop svg{width:56px;height:56px;color:var(--brick)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.small{font-size:14px;color:var(--mute)}
+.sum{margin-top:18px}
+.sum ol{margin:10px 0 0;padding-left:22px;max-height:220px;overflow:auto;font-size:15px}
+.note{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:14px;color:var(--mute)}
+label{display:block;font-weight:500;margin:0 0 14px}
+label>input:not([type=checkbox]):not([type=radio]),label>select,label>textarea{display:block;width:100%;margin-top:6px}
+input[type=text],select,textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);font-size:16px;min-height:44px}
+textarea{line-height:1.5;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-weight:500;margin-bottom:6px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{margin:0;font-weight:400}
+.seg input{position:absolute;opacity:0}
+.seg span{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--soft)}
+.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg input:focus-visible+span{outline:3px solid var(--brick);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--brick);flex:none}
+input[type=range]{width:100%;accent-color:var(--brick);margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-top:24px}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn.primary{background:var(--brick);border-color:var(--brick);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px}
+.status{margin-right:auto;font-size:14px;color:var(--mute)}
+.rows{display:grid;gap:14px;margin-top:20px}
+.srow{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:18px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+@media(max-width:720px){.srow{grid-template-columns:minmax(0,1fr)}}
+.srow textarea{width:100%;min-height:140px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--mute);align-items:center;margin-top:8px}
+.meta .st{margin-right:auto}
+.meta .st.err{color:var(--brick-ink)}
+.link{background:none;border:0;padding:8px 4px;color:var(--brick-ink);cursor:pointer;font-weight:500;min-height:40px}
+/* slide rendering */
+.slide{--ar:1.7778;aspect-ratio:var(--ar);width:100%;container-type:inline-size;background:#fff;color:#151311;border-radius:6px;overflow:hidden;position:relative}
+.srow .slide{border:1px solid var(--line)}
+.slide>img{width:100%;height:100%;object-fit:contain;display:block}
+.scaler{position:absolute;left:0;top:0;transform-origin:0 0}
+.scaler .pptx-slide *{box-sizing:border-box;min-width:auto}
+.scaler .pptx-slide svg{max-width:none}
+.ps{padding:5cqw 6cqw;height:100%;display:flex;flex-direction:column;gap:2.4cqw}
+.ps h2{font-size:4.2cqw;line-height:1.1;margin:0;font-weight:700;color:#151311}
+.pb{display:grid;gap:3cqw;flex:1;min-height:0;grid-template-columns:minmax(0,1fr)}
+.ps.two .pb{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.ps ul{margin:0;padding-left:2.4cqw;font-size:2.2cqw;line-height:1.4;overflow:hidden}
+.ps li{margin:.5cqw 0}.ps li.l1{margin-left:3cqw;font-size:.92em}.ps li.l2,.ps li.l3{margin-left:6cqw;font-size:.86em}
+.side{display:flex;flex-direction:column;gap:2cqw;min-height:0}
+.side img{width:100%;min-height:0;flex:1;object-fit:contain}
+.ch{font-size:1.5cqw}.ch b{display:block;margin-bottom:1cqw;font-size:1.7cqw}
+.cr{display:grid;grid-template-columns:32% minmax(0,1fr) auto;gap:1cqw;align-items:center;margin:.5cqw 0}
+.cr span{display:block;height:1.6cqw;background:#c8371e;border-radius:2px}
+.cr em{font-style:normal;white-space:nowrap}
+.pnum{position:absolute;right:1.6cqw;bottom:1.2cqw;font-size:1.3cqw;color:#8a8278}
+/* stage */
+#stage{position:fixed;inset:0;background:#0d0c0b;color:#f2eee8;display:flex;flex-direction:column;z-index:10}
+.sbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;font-size:14px;color:#bdb5aa}
+.sbar .deck{font-weight:700;color:#f2eee8;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50vw}
+.live{display:inline-flex;align-items:center;gap:8px}
+.live i{width:9px;height:9px;border-radius:50%;background:#6b645b}
+.live.on i{background:var(--brick)}
+.sbar .btn{min-height:38px;padding:6px 12px;background:#1c1a18;border-color:#3a3530;color:#f2eee8;font-size:14px}
+.screen{flex:1;display:grid;place-items:center;padding:6px 16px;min-height:0;position:relative}
+#stage .slide{width:min(100%,calc((100dvh - 200px) * var(--ar)));box-shadow:0 20px 60px #0008}
+.cap{min-height:3.2em;max-width:1100px;width:100%;margin:0 auto;padding:4px 20px;text-align:center;font-size:clamp(16px,2vw,22px);line-height:1.4;color:#f2eee8;text-wrap:balance}
+.cap.hint{color:#9d958a}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:8px 16px 16px}
+.ib{width:48px;height:48px;border-radius:50%;border:1px solid #3a3530;background:#1c1a18;color:#f2eee8;display:grid;place-items:center;cursor:pointer;flex:none}
+.ib.big{width:56px;height:56px;background:#f2eee8;color:#0d0c0b;border-color:#f2eee8}
+.ib svg{width:22px;height:22px}
+.ask{height:48px;padding:0 22px;border-radius:999px;background:var(--brick);border:0;color:#fff;font-weight:700;display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.ask svg{width:20px;height:20px}
+.typed{display:flex;gap:6px}
+.typed input{height:44px;width:min(300px,62vw);border-radius:999px;border:1px solid #3a3530;background:#1c1a18;padding:0 16px;font-size:16px;color:#f2eee8}
+.tog{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:#bdb5aa;margin:0;font-weight:400}
+.tog input{width:18px;height:18px;accent-color:var(--brick)}
+.qa{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(920px,calc(100% - 32px));background:#1b1917f5;border:1px solid #3a3530;border-radius:16px;padding:18px 22px;box-shadow:0 20px 60px #000a;z-index:3}
+.qa .st{display:flex;align-items:center;gap:10px;font-size:14px;color:#e8a898}
+.pulse{width:12px;height:12px;border-radius:50%;background:var(--brick);animation:pl 1.2s infinite;flex:none}
+@keyframes pl{0%{box-shadow:0 0 0 0 #c8371e99}100%{box-shadow:0 0 0 14px #c8371e00}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+.qa .q{font-size:clamp(18px,2.2vw,24px);line-height:1.35;margin:10px 0 8px;font-weight:500}
+.qa .q .part{color:#9d958a}
+.qa .a{font-size:clamp(17px,2vw,21px);line-height:1.5;max-height:32vh;overflow:auto;white-space:pre-wrap}
+.qa .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.qa .btn,.log .btn{background:#2a2622;border-color:#3a3530;color:#f2eee8}
+.qa .btn.primary{background:var(--brick);border-color:var(--brick)}
+.log{position:absolute;top:0;right:0;bottom:0;width:min(400px,92vw);background:#141210;border-left:1px solid #3a3530;padding:18px;overflow:auto;z-index:4}
+.log h3{margin:0 0 12px;font-size:18px}
+.log .it{border-top:1px solid #2e2a26;padding:12px 0;font-size:15px}
+.log .it b{display:block;margin-bottom:4px}
+.log .it small{color:#9d958a}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#141210;color:#f2eee8;padding:12px 18px;border-radius:12px;z-index:50;max-width:min(560px,92vw);font-size:15px;box-shadow:0 10px 30px #0006}
+@media(max-width:600px){.typed input{width:62vw}.sbar .deck{max-width:100%}}
+/* Android app additions */
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.keyrow{display:flex;gap:8px;margin-top:6px}
+.keyrow input{flex:1;margin:0;font-family:ui-monospace,monospace}
+.gear{display:inline-flex;align-items:center;gap:8px}
+.gear svg{width:18px;height:18px}
+.chip.warn{color:var(--brick-ink);border-color:var(--brick-ink)}
+.chip.warn i{background:var(--brick)}
+@media(max-height:520px){
+  .sbar{padding:6px 12px}.sbar .btn{min-height:32px;padding:4px 10px}
+  #stage .slide{width:min(100%,calc((100dvh - 128px) * var(--ar)))}
+  .cap{min-height:2.6em;font-size:15px;padding:2px 16px}
+  .ctrl{padding:4px 12px 8px;gap:8px}.ib{width:42px;height:42px}.ib.big{width:48px;height:48px}.ask{height:42px;padding:0 16px}
+  .typed input{height:40px;width:200px}
+}
+</style>
+</head>
+<body>
+
+<main id="setup" class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>AI Presenter</h1>
+      <p class="lede">Upload deck, biarkan Claude menulis naskah per slide, cek dan edit naskahnya, lalu Claude membawakan presentasi dengan suara dan menjawab pertanyaan audiens lewat mikrofon.</p>
+    </div>
+    <div class="chips" aria-label="Status kemampuan">
+      <span class="chip off" id="chipAi"><i></i>Claude (AI): memeriksa…</span>
+      <span class="chip off" id="chipTts"><i></i>Suara: memeriksa…</span>
+      <span class="chip off" id="chipMic"><i></i>Mikrofon: memeriksa…</span>
+      <button class="btn gear" id="openSettings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Pengaturan</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>1. Deck</h2>
+      <label class="drop" id="drop" tabindex="-1">
+        <input type="file" id="file" accept=".pptx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple>
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M12 7v6M9.5 9.5 12 7l2.5 2.5"/></svg>
+          <strong id="dropTitle">Pilih atau tarik file PPTX / PDF</strong>
+          <span class="small" id="dropSub">Slide tampil berwarna seperti aslinya. Bila ada font khusus atau efek 3D, upload PPTX + PDF sekaligus supaya 100% persis.</span>
+        </div>
+      </label>
+      <div class="sum" id="sum" hidden></div>
+    </section>
+
+    <form class="panel" id="cfg" autocomplete="off">
+      <h2>2. Pengaturan presenter</h2>
+      <div class="row2">
+        <label>Bahasa
+          <select id="lang"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
+        </label>
+        <label>Suara
+          <select id="voice"><option value="">Otomatis (sesuai bahasa)</option></select>
+        </label>
+      </div>
+      <div class="row2">
+        <label>Kecepatan bicara: <output id="rateOut">1,00×</output>
+          <input type="range" id="rate" min="0.8" max="1.3" step="0.05" value="1">
+        </label>
+        <div><button type="button" class="btn" id="testVoice">Coba suara</button></div>
+      </div>
+      <fieldset>
+        <legend>Panjang narasi per slide</legend>
+        <div class="seg">
+          <label><input type="radio" name="len" value="short"><span>Singkat (±25 dtk)</span></label>
+          <label><input type="radio" name="len" value="med" checked><span>Sedang (±50 dtk)</span></label>
+          <label><input type="radio" name="len" value="long"><span>Panjang (±90 dtk)</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Sumber narasi</legend>
+        <div class="seg">
+          <label><input type="radio" name="src" value="claude" checked><span>Claude menulis dari isi slide + notes</span></label>
+          <label><input type="radio" name="src" value="notes"><span>Bacakan speaker notes apa adanya</span></label>
+        </div>
+      </fieldset>
+      <label>Audiens dan acara
+        <textarea id="audience" rows="2" placeholder="mis. Workshop subdirektorat, audiens Group Head dan tim kerja, 45 menit"></textarea>
+      </label>
+      <label>Nama host di ruangan (opsional)
+        <input type="text" id="presenter" placeholder="mis. Riant">
+      </label>
+      <label>Materi tambahan / FAQ untuk sesi tanya jawab
+        <textarea id="extra" rows="4" placeholder="Tempel jawaban atas pertanyaan yang sering muncul, angka pendukung, atau hal yang tidak boleh dijawab."></textarea>
+      </label>
+      <label class="check"><input type="checkbox" id="auto" checked> Pindah slide otomatis setelah narasi selesai</label>
+      <label class="check"><input type="checkbox" id="useImg" checked> Claude melihat gambar slide saat menulis narasi (lebih akurat untuk grafik)</label>
+    </form>
+  </div>
+
+  <div class="bar">
+    <span class="status" id="setupStatus">Belum ada deck.</span>
+    <button class="btn primary" id="toReview" disabled>Siapkan naskah
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <p class="small">Butuh koneksi internet untuk Claude. Suara dan mikrofon memakai fitur bawaan Android. Claude menjawab dari isi deck dan materi tambahan; host tetap bertanggung jawab atas jawabannya.</p>
+</div></main>
+
+<main id="settings" class="band" hidden><div class="wrap" style="max-width:760px">
+  <h1>Pengaturan</h1>
+  <p class="lede">API key disimpan hanya di HP ini dan dipakai langsung untuk memanggil Claude. Jangan bagikan APK yang sudah berisi key kamu.</p>
+  <form class="panel" id="setForm" autocomplete="off" style="margin-top:22px">
+    <label>API key Anthropic
+      <span class="keyrow"><input type="password" id="apiKey" placeholder="sk-ant-..." spellcheck="false" autocapitalize="off"><button type="button" class="btn" id="showKey">Lihat</button></span>
+    </label>
+    <p class="small" style="margin-top:-6px">Buat di console.anthropic.com → API Keys. Pemakaian API ditagih terpisah dari langganan claude.ai.</p>
+    <label>Model Claude
+      <select id="model">
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5: seimbang (disarankan)</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5: paling cepat dan hemat</option>
+        <option value="claude-opus-5-5">Claude Opus 5.5: paling cerdas</option>
+        <option value="custom">Lainnya (ketik ID model)</option>
+      </select>
+    </label>
+    <label id="customWrap" hidden>ID model
+      <input type="text" id="customModel" placeholder="mis. claude-sonnet-5-5" spellcheck="false" autocapitalize="off">
+    </label>
+    <div class="bar">
+      <span class="status" id="setStatus"></span>
+      <button type="button" class="btn" id="clearKey">Hapus key</button>
+      <button type="button" class="btn" id="testKey">Tes koneksi</button>
+      <button type="submit" class="btn primary">Simpan</button>
+    </div>
+  </form>
+  <div class="bar" style="justify-content:flex-start"><button class="btn" id="setBack" type="button">← Kembali</button></div>
+</div></main>
+
+<main id="review" class="band" hidden><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Naskah presentasi</h1>
+      <p class="lede">Cek dan edit tiap naskah sebelum tampil. Yang tertulis di sini persis yang akan diucapkan Claude.</p>
+    </div>
+  </div>
+  <div class="bar">
+    <span class="status" id="revStatus"></span>
+    <button class="btn" id="back">← Deck</button>
+    <button class="btn" id="stopGen" hidden>Hentikan</button>
+    <button class="btn" id="regenAll">Tulis semua ulang</button>
+    <button class="btn" id="copyScripts">Salin naskah</button>
+    <button class="btn primary" id="toStage">Mulai presentasi
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+  <div class="rows" id="rows"></div>
+</div></main>
+
+<section id="stage" hidden aria-label="Panggung presentasi">
+  <div class="sbar">
+    <span class="deck" id="sDeck"></span>
+    <span class="live" id="sLive"><i></i><span id="sMode">Siap</span></span>
+    <span id="sCount"></span>
+    <button class="btn" id="logBtn">Log tanya jawab</button>
+    <button class="btn" id="fsBtn">Layar penuh</button>
+    <button class="btn" id="exitBtn">Keluar</button>
+  </div>
+  <div class="screen">
+    <div class="slide" id="slideView"></div>
+    <div class="qa" id="qa" hidden>
+      <div class="st"><span class="pulse" id="qaPulse"></span><span id="qaSt"></span></div>
+      <div class="q" id="qaQ"></div>
+      <div class="a" id="qaA" aria-live="polite"></div>
+      <div class="acts" id="qaActs"></div>
+    </div>
+    <aside class="log" id="log" hidden>
+      <div class="bar" style="margin:0 0 10px;justify-content:space-between">
+        <h3>Log tanya jawab</h3>
+        <span><button class="btn" id="copyLog">Salin</button> <button class="btn" id="closeLog">Tutup</button></span>
+      </div>
+      <div id="logList"><p class="small">Belum ada pertanyaan.</p></div>
+    </aside>
+  </div>
+  <div class="cap hint" id="cap" aria-live="polite">Tekan tombol putar untuk mulai. Tekan Tanya untuk mengajukan pertanyaan.</div>
+  <div class="ctrl">
+    <button class="ib" id="prev" aria-label="Slide sebelumnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button>
+    <button class="ib big" id="play" aria-label="Mulai"><svg viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="ib" id="next" aria-label="Slide berikutnya"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button>
+    <button class="ask" id="askBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="askLbl">Tanya</span></button>
+    <form class="typed" id="typed"><input id="typedQ" placeholder="Ketik pertanyaan (moderator)" aria-label="Ketik pertanyaan"><button class="ib" aria-label="Kirim pertanyaan"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></form>
+    <label class="tog"><input type="checkbox" id="autoStage"> Auto</label>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const JSZIP = 'vendor/jszip.min.js';
+const PDFJS = 'vendor/pdf.min.js';
+const PDFW = 'vendor/pdf.worker.min.js';
+const PPTXR = 'pptx-render.js';
+const H2C = 'vendor/html2canvas.min.js';
+let holder = null;
+const NS = {p:'http://schemas.openxmlformats.org/presentationml/2006/main', a:'http://schemas.openxmlformats.org/drawingml/2006/main', r:'http://schemas.openxmlformats.org/officeDocument/2006/relationships', c:'http://schemas.openxmlformats.org/drawingml/2006/chart'};
+const MIME = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',svg:'image/svg+xml'};
+
+const S = {slides:[], deck:'', cur:0, curLine:0, lines:[], mode:'idle', token:0, qa:[], cfg:{}, started:false, gen:null};
+let sample = null, tts = null, dict = null, canImg = false, ttsState = 'idle';
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('cpres-'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('cpres-'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4200); }
+
+function loadScript(src){
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[src="'+src+'"]')) return res();
+    const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('Gagal memuat pustaka: '+src)); document.head.appendChild(s);
+  });
+}
+
+/* ---------- settings ---------- */
+const cfgFields = ['lang','voice','rate','audience','presenter','extra'];
+function readCfg(){
+  const c = {};
+  for (const f of cfgFields) c[f] = $('#'+f).value;
+  c.len = (document.querySelector('input[name=len]:checked') || {}).value || 'med';
+  c.src = (document.querySelector('input[name=src]:checked') || {}).value || 'claude';
+  c.auto = $('#auto').checked; c.useImg = $('#useImg').checked;
+  S.cfg = c; store.set('cfg', c); return c;
+}
+function writeCfg(c){
+  if (!c) return;
+  for (const f of cfgFields) if (c[f] != null) $('#'+f).value = c[f];
+  for (const n of ['len','src']) { const el = document.querySelector('input[name='+n+'][value="'+c[n]+'"]'); if (el) el.checked = true; }
+  if (c.auto != null) $('#auto').checked = c.auto;
+  if (c.useImg != null) $('#useImg').checked = c.useImg;
+}
+writeCfg(store.get('cfg', null));
+const showRate = () => { $('#rateOut').textContent = Number($('#rate').value).toFixed(2).replace('.', ',') + '×'; };
+showRate();
+$('#rate').addEventListener('input', showRate);
+$('#cfg').addEventListener('change', readCfg);
+$('#cfg').addEventListener('submit', e => e.preventDefault());
+readCfg();
+
+/* ---------- platform: Capacitor (Android) or a plain browser ---------- */
+const CAP = window.Capacitor;
+const isNative = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+const plug = n => {
+  if (!isNative) return null;
+  try { return CAP.registerPlugin ? CAP.registerPlugin(n) : ((CAP.Plugins && CAP.Plugins[n]) || null); }
+  catch(e) { return (CAP.Plugins && CAP.Plugins[n]) || null; }
+};
+const TTSP = plug('TextToSpeech'), SRP = plug('SpeechRecognition'), PREF = plug('Preferences'), APP = plug('App');
+const SET = {apiKey: '', model: 'claude-sonnet-5-5'};
+async function prefGet(k){
+  if (PREF) { try { const r = await PREF.get({key: k}); if (r && r.value != null) return r.value; } catch(e) {} }
+  try { return localStorage.getItem('aip-' + k); } catch(e) { return null; }
+}
+async function prefSet(k, v){
+  if (PREF) { try { if (v == null || v === '') await PREF.remove({key: k}); else await PREF.set({key: k, value: v}); } catch(e) {} }
+  try { if (v == null || v === '') localStorage.removeItem('aip-' + k); else localStorage.setItem('aip-' + k, v); } catch(e) {}
+}
+
+/* Claude via the Anthropic Messages API (streaming). Same shape as the artifact's `sample`. */
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+async function claudeCall(input, opts, override){
+  const key = (override && override.apiKey) || SET.apiKey, model = (override && override.model) || SET.model;
+  if (!key) throw {code: 'no_key', message: 'API key Anthropic belum diisi. Buka Pengaturan.'};
+  const content = [];
+  for (const b of (opts.images || [])) content.push({type: 'image', source: {type: 'base64', media_type: b.type || 'image/jpeg', data: await b64(b)}});
+  content.push({type: 'text', text: String(input)});
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: opts.signal,
+      headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
+      body: JSON.stringify({model, max_tokens: opts.maxTokens || 1024, stream: true, messages: [{role: 'user', content}]})
+    });
+  } catch(e) {
+    if (opts.signal && opts.signal.aborted) throw e;
+    throw {code: 'network', message: 'Tidak bisa terhubung ke server Anthropic. Periksa koneksi internet.'};
+  }
+  if (!res.ok) {
+    let msg = ''; try { const j = await res.json(); msg = j && j.error && j.error.message; } catch(e) {}
+    const code = res.status === 401 ? 'bad_key' : (res.status === 429 || res.status === 529) ? 'rate_limited' : 'http_' + res.status;
+    const nice = res.status === 401 ? 'API key ditolak. Periksa lagi di Pengaturan.' : res.status === 404 ? 'Model tidak ditemukan atau tidak tersedia untuk akunmu. Ganti model di Pengaturan.' : res.status === 400 && /credit|balance/i.test(msg) ? 'Saldo API Anthropic habis. Isi ulang di console.anthropic.com.' : '';
+    throw {code, message: nice || msg || ('HTTP ' + res.status)};
+  }
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', text = '';
+  for (;;) {
+    const {done, value} = await reader.read(); if (done) break;
+    buf += dec.decode(value, {stream: true});
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+      const dl = ev.split('\n').find(l => l.startsWith('data:')); if (!dl) continue;
+      let j; try { j = JSON.parse(dl.slice(5)); } catch(e) { continue; }
+      if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta') { text += j.delta.text; if (opts.onText) opts.onText({text, delta: j.delta.text}); }
+      else if (j.type === 'error') throw {code: j.error && j.error.type === 'overloaded_error' ? 'rate_limited' : 'api_error', message: (j.error && j.error.message) || 'Error dari API'};
+    }
+  }
+  return {text, truncated: false};
+}
+function makeSample(){
+  const f = (input, opts) => claudeCall(input, opts || {});
+  f.limits = async () => ({images: true});
+  return f;
+}
+
+/* Text-to-speech: Android engine via plugin, or speechSynthesis in a browser. Same shape as the artifact's `tts`. */
+function makeTts(){
+  const web = !TTSP && 'speechSynthesis' in window ? window.speechSynthesis : null;
+  if (!TTSP && !web) return null;
+  let q = [], idx = 0, gen = 0, loop = null, paused = false, pend = [];
+  const stCb = [], lnCb = [];
+  const emit = (state, reason) => stCb.forEach(f => { try { f({state, reason}); } catch(e) {} });
+  const langOf = l => (l || S.cfg.lang) === 'en' ? 'en-US' : 'id-ID';
+  async function say(line){
+    const rate = +line.rate || 1;
+    if (TTSP) {
+      const o = {text: line.text, lang: langOf(line.language), rate, pitch: 1, volume: 1, category: 'playback'};
+      if (line.voice !== undefined && line.voice !== null && line.voice !== '' && !isNaN(+line.voice)) o.voice = +line.voice;
+      await TTSP.speak(o); return;
+    }
+    await new Promise(res => {
+      const u = new SpeechSynthesisUtterance(line.text); u.lang = langOf(line.language); u.rate = rate;
+      if (line.voice !== undefined && line.voice !== null && line.voice !== '') { const v = web.getVoices()[+line.voice]; if (v) u.voice = v; }
+      u.onend = () => res(); u.onerror = () => res(); web.speak(u);
+    });
+  }
+  function settle(){ pend = pend.filter(p => { if (idx >= p.end) { p.res(); return false; } return true; }); }
+  async function run(){
+    const g = gen; if (loop === g) return; loop = g; emit('speaking');
+    while (idx < q.length) {
+      if (g !== gen) { if (loop === g) loop = null; return; }
+      const line = q[idx]; lnCb.forEach(f => { try { f({line: idx, id: line.id}); } catch(e) {} });
+      try { await say(line); } catch(e) {}
+      if (g !== gen) { if (loop === g) loop = null; return; }
+      idx++; settle();
+    }
+    if (loop === g) loop = null;
+    q = []; idx = 0; emit('idle', 'completed');
+  }
+  const norm = (x, o) => (Array.isArray(x) ? x : [{text: String(x)}]).map(l => Object.assign({}, o || {}, l)).filter(l => l.text && l.text.trim());
+  const hush = () => { try { if (TTSP) TTSP.stop().catch(() => {}); else web.cancel(); } catch(e) {} };
+  const api = {
+    speak(x, o){ api.stop('replaced'); return api.add(x, o); },
+    add(x, o){
+      const lines = norm(x, o);
+      return new Promise((res, rej) => { q.push(...lines); pend.push({end: q.length, res, rej}); settle(); if (!paused) run(); });
+    },
+    stop(reason){
+      gen++; paused = false; loop = null; hush();
+      const p = pend; pend = []; q = []; idx = 0;
+      p.forEach(x => x.rej({code: reason === 'replaced' ? 'replaced' : 'viewer_stopped'}));
+      emit('idle', reason || 'viewer_stopped');
+    },
+    pause(){ if (paused) return; paused = true; gen++; loop = null; hush(); emit('paused'); },
+    resume(){ if (!paused) return; paused = false; run(); },
+    onState(f){ stCb.push(f); },
+    onLine(f){ lnCb.push(f); },
+    async voices(){
+      try { if (TTSP) { const r = await TTSP.getSupportedVoices(); return (r && r.voices) || []; } return web.getVoices(); }
+      catch(e) { return []; }
+    }
+  };
+  return api;
+}
+
+/* Speech recognition: Android recogniser via plugin, or webkitSpeechRecognition in a browser. Same shape as `dictation`. */
+async function makeDict(){
+  const WebSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SRP) { try { const a = await SRP.available(); if (!a || !a.available) return null; } catch(e) { return null; } }
+  else if (!WebSR) return null;
+  const pc = [], fc = [], sc = [];
+  let last = '', active = false, finalized = true, rec = null;
+  const emit = (arr, v) => arr.forEach(f => { try { f(v); } catch(e) {} });
+  const finalize = reason => {
+    if (finalized) return; finalized = true; active = false;
+    const t = last.trim(); last = '';
+    if (t) emit(fc, {text: t});
+    emit(sc, {state: 'idle', reason});
+  };
+  if (SRP) {
+    try {
+      SRP.addListener('partialResults', d => { const t = d && d.matches && d.matches[0]; if (t != null && active) { last = t; emit(pc, {text: t}); } });
+      SRP.addListener('listeningState', d => { if (d && d.status === 'stopped' && active) setTimeout(() => finalize('ended'), 350); });
+    } catch(e) {}
+  }
+  const langOf = () => S.cfg.lang === 'en' ? 'en-US' : 'id-ID';
+  return {
+    async start(){
+      if (active) return;
+      if (SRP) {
+        let p = await SRP.checkPermissions();
+        if (!p || p.speechRecognition !== 'granted') p = await SRP.requestPermissions();
+        if (!p || p.speechRecognition !== 'granted') throw {code: 'not_granted'};
+        last = ''; finalized = false; active = true; emit(sc, {state: 'listening'});
+        try { await SRP.start({language: langOf(), maxResults: 1, partialResults: true, popup: false}); }
+        catch(e) { active = false; finalized = true; emit(sc, {state: 'idle', reason: 'error'}); throw {code: 'error', message: e && e.message}; }
+      } else {
+        rec = new WebSR(); rec.lang = langOf(); rec.interimResults = true; rec.continuous = true;
+        let committed = '';
+        last = ''; finalized = false; active = true;
+        rec.onresult = ev => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) committed += r[0].transcript + ' '; else interim += r[0].transcript; }
+          last = (committed + interim).trim(); emit(pc, {text: last});
+        };
+        rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { last = ''; finalize('not_granted'); } };
+        rec.onend = () => finalize('ended');
+        rec.start(); emit(sc, {state: 'listening'});
+      }
+    },
+    async stop(){
+      if (!active) return;
+      try { if (SRP) await SRP.stop(); else if (rec) rec.stop(); } catch(e) {}
+      await sleep(350);
+      finalize('stopped');
+    },
+    onPartial(f){ pc.push(f); }, onFinal(f){ fc.push(f); }, onState(f){ sc.push(f); }
+  };
+}
+
+function chip(id, state, label, txt){ const c = $(id); c.className = 'chip ' + state; c.innerHTML = '<i></i>' + esc(label + ': ' + txt); }
+function paintChips(){
+  chip('#chipAi', SET.apiKey ? 'on' : 'warn', 'Claude (AI)', SET.apiKey ? 'siap' : 'isi API key di Pengaturan');
+  chip('#chipTts', tts ? 'on' : 'off', 'Suara', tts ? 'siap' : 'tidak tersedia (teks saja)');
+  chip('#chipMic', dict ? 'on' : 'off', 'Mikrofon', dict ? 'siap' : 'tidak tersedia (ketik saja)');
+  $('#testVoice').disabled = !tts;
+  $('#askBtn').hidden = !dict;
+}
+async function loadVoices(){
+  if (!tts) return;
+  let list = await tts.voices();
+  if (!list.length) { await sleep(800); list = await tts.voices(); }
+  const sel = $('#voice'), want = S.cfg.voice || '', pre = S.cfg.lang === 'en' ? 'en' : 'id';
+  const opts = list.map((v, i) => ({i, v})).filter(x => String(x.v.lang || '').toLowerCase().replace('_', '-').startsWith(pre));
+  sel.innerHTML = '<option value="">Otomatis (sesuai bahasa)</option>' + opts.map(x => '<option value="' + x.i + '">' + esc((x.v.name || 'Suara ' + (x.i + 1)) + (x.v.localService === false ? ' (online)' : '')) + '</option>').join('');
+  sel.value = opts.some(x => String(x.i) === String(want)) ? String(want) : '';
+}
+
+/* ---------- settings view ---------- */
+const MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
+function fillSettings(){
+  $('#apiKey').value = SET.apiKey;
+  const known = MODELS.includes(SET.model);
+  $('#model').value = known ? SET.model : 'custom';
+  $('#customModel').value = known ? '' : SET.model;
+  $('#customWrap').hidden = known;
+  $('#setStatus').textContent = SET.apiKey ? 'API key tersimpan.' : 'Belum ada API key.';
+}
+function formModel(){ return $('#model').value === 'custom' ? ($('#customModel').value.trim() || 'claude-sonnet-5-5') : $('#model').value; }
+function openSettings(){ S.prevView = ['setup', 'review'].find(v => !$('#' + v).hidden) || 'setup'; fillSettings(); show('settings'); }
+$('#openSettings').addEventListener('click', openSettings);
+$('#setBack').addEventListener('click', () => show(S.prevView || 'setup'));
+$('#model').addEventListener('change', () => { $('#customWrap').hidden = $('#model').value !== 'custom'; });
+$('#showKey').addEventListener('click', () => { const i = $('#apiKey'); const hide = i.type === 'text'; i.type = hide ? 'password' : 'text'; $('#showKey').textContent = hide ? 'Lihat' : 'Sembunyikan'; });
+$('#setForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  SET.apiKey = $('#apiKey').value.trim(); SET.model = formModel();
+  await prefSet('apiKey', SET.apiKey); await prefSet('model', SET.model);
+  paintChips(); $('#setStatus').textContent = 'Tersimpan.'; toast('Pengaturan tersimpan.');
+});
+$('#clearKey').addEventListener('click', async () => {
+  SET.apiKey = ''; $('#apiKey').value = ''; await prefSet('apiKey', '');
+  paintChips(); $('#setStatus').textContent = 'API key dihapus dari HP ini.';
+});
+$('#testKey').addEventListener('click', async () => {
+  const key = $('#apiKey').value.trim(), model = formModel();
+  if (!key) { $('#setStatus').textContent = 'Isi API key dulu.'; return; }
+  $('#setStatus').textContent = 'Menguji koneksi ke ' + model + '…'; $('#testKey').disabled = true;
+  try {
+    const r = await claudeCall('Balas hanya dengan satu kata: OK', {maxTokens: 10}, {apiKey: key, model});
+    $('#setStatus').textContent = 'Berhasil. Claude menjawab: "' + (r.text || '').trim().slice(0, 40) + '". Jangan lupa Simpan.';
+  } catch(err) {
+    $('#setStatus').textContent = 'Gagal: ' + ((err && err.message) || 'error');
+  }
+  $('#testKey').disabled = false;
+});
+
+/* ---------- keep screen on, Android back button, pause in background ---------- */
+let wake = null;
+async function keepAwake(on){
+  try {
+    if (on) { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } }
+    else if (wake) { await wake.release(); wake = null; }
+  } catch(e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if ($('#stage').hidden) return;
+  if (document.visibilityState === 'visible') keepAwake(true);
+  else if (S.mode === 'presenting') togglePlay();
+});
+if (APP) {
+  try {
+    APP.addListener('backButton', () => {
+      if (!$('#stage').hidden) {
+        if (S.mode === 'listening') cancelListening();
+        else if (!$('#log').hidden) $('#log').hidden = true;
+        else if (!$('#qa').hidden && S.mode !== 'answering') resumeAfterQA();
+        else $('#exitBtn').click();
+      }
+      else if (!$('#settings').hidden) show(S.prevView || 'setup');
+      else if (!$('#review').hidden) $('#back').click();
+      else APP.exitApp();
+    });
+  } catch(e) {}
+}
+function copyText(t, okMsg){
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(okMsg); } catch(e) { toast('Tidak bisa menyalin.'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast(okMsg), fallback);
+  else fallback();
+}
+
+(async () => {
+  SET.apiKey = (await prefGet('apiKey')) || '';
+  SET.model = (await prefGet('model')) || 'claude-sonnet-5-5';
+  sample = makeSample(); canImg = true;
+  tts = makeTts(); dict = await makeDict();
+  if (tts) {
+    tts.onState(({state}) => { ttsState = state; paintLive(); });
+    tts.onLine(({id}) => {
+      if (id && id[0] === 's') { const k = +id.slice(1); S.curLine = k; setCap(S.lines[k] || ''); }
+    });
+  }
+  if (dict) {
+    dict.onPartial(({text}) => { S.qPartial = text || ''; renderQ(); });
+    dict.onFinal(({text}) => { if (text) S.qText = (S.qText ? S.qText + ' ' : '') + text; S.qPartial = ''; renderQ(); });
+    dict.onState(({state}) => {
+      if (state === 'idle' && S.mode === 'listening' && !S.stopping) {
+        const q = (S.qText + ' ' + (S.qPartial || '')).trim();
+        if (q && !S.cancelQ) ask(q); else closeQA(true);
+      }
+    });
+  }
+  paintChips();
+  loadVoices();
+  if (!document.fullscreenEnabled) $('#fsBtn').hidden = true;
+  if (!SET.apiKey) { openSettings(); toast('Masukkan API key Anthropic untuk mulai.'); }
+})();
+$('#lang').addEventListener('change', () => { readCfg(); loadVoices(); });
+
+$('#testVoice').addEventListener('click', () => {
+  if (!tts) return;
+  readCfg();
+  const txt = S.cfg.lang === 'en' ? 'Hello, I am Claude. This is how I will sound during the presentation.' : 'Halo, saya Claude. Seperti inilah suara saya saat membawakan presentasi nanti.';
+  tts.speak(txt, {voice: S.cfg.voice, rate: +S.cfg.rate, language: S.cfg.lang}).catch(e => { if (e && e.code === 'rate_limited') toast('Suara sedang dibatasi, coba lagi sebentar.'); });
+});
+
+/* ---------- file parsing ---------- */
+const drop = $('#drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
+$('#file').addEventListener('change', e => { if (e.target.files.length) loadFiles([...e.target.files]); e.target.value = ''; });
+
+function setupStatus(t){ $('#setupStatus').textContent = t; }
+
+async function loadFiles(files){
+  const pptx = files.find(f => /\.pptx$/i.test(f.name));
+  const pdf = files.find(f => /\.pdf$/i.test(f.name));
+  if (!pptx && !pdf) { toast(files.some(f => /\.ppt$/i.test(f.name)) ? 'Format .ppt lama belum didukung. Simpan ulang sebagai .pptx atau ekspor ke PDF.' : 'Gunakan file .pptx atau .pdf.'); return; }
+  $('#toReview').disabled = true;
+  let warn = '';
+  try {
+    let slides;
+    if (pptx && pdf) {
+      const [a, b] = [await parsePptx(pptx), await parsePdf(pdf)];
+      if (a.length === b.length) {
+        slides = b.map((s, i) => Object.assign(s, {title: a[i].title || s.title, lines: a[i].lines.length ? a[i].lines : s.lines, notes: a[i].notes, charts: a[i].charts}));
+      } else { slides = b; warn = 'Jumlah slide PPTX (' + a.length + ') dan PDF (' + b.length + ') berbeda, jadi speaker notes tidak digabung. Dipakai versi PDF.'; }
+    } else if (pdf) { slides = await parsePdf(pdf); }
+    else {
+      slides = await parsePptx(pptx);
+      try {
+        await renderPptxVisual(pptx, slides);
+        warn = 'Slide ditampilkan dari file PPTX aslinya. Font yang tidak terpasang di komputer ini diganti font serupa; bayangan, efek 3D, dan animasi tidak ikut tampil. Untuk tampilan 100% persis, upload PPTX bersama versi PDF-nya.';
+      } catch(err) {
+        console.error(err);
+        warn = 'Tampilan asli PPTX gagal dimuat, jadi slide ditampilkan sederhana. Detail error: ' + ((err && err.message) || err) + '. Untuk tampilan persis, upload PPTX bersama versi PDF-nya.';
+      }
+    }
+    if (!slides.length) throw new Error('Tidak ada slide yang terbaca.');
+    S.slides.forEach(s => { (s.images || []).forEach(u => URL.revokeObjectURL(u)); if (s.img) URL.revokeObjectURL(s.img); });
+    S.slides = slides; S.slides.forEach((s, i) => { s.n = i + 1; s.script = ''; s.state = ''; });
+    S.deck = (pdf || pptx).name.replace(/\.[^.]+$/, '');
+    renderSummary(warn, [pptx, pdf].filter(Boolean).map(f => f.name).join(' + '));
+    setupStatus(slides.length + ' slide siap.');
+    $('#toReview').disabled = false;
+  } catch(e) {
+    console.error(e); setupStatus('Gagal membaca file.'); toast((e && e.message) || 'Gagal membaca file.');
+  }
+}
+
+function resolvePath(dir, target){
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = (dir + target).split('/'); const out = [];
+  for (const p of parts) { if (p === '..') out.pop(); else if (p !== '.' && p !== '') out.push(p); }
+  return out.join('/');
+}
+
+async function parsePptx(file){
+  setupStatus('Membaca PPTX…');
+  await loadScript(JSZIP);
+  const zip = await window.JSZip.loadAsync(file);
+  const xml = async p => { const f = zip.file(p); if (!f) return null; return new DOMParser().parseFromString(await f.async('string'), 'application/xml'); };
+  const rels = async p => { const d = await xml(p); const m = {}; if (d) for (const r of d.getElementsByTagName('Relationship')) m[r.getAttribute('Id')] = {type: r.getAttribute('Type') || '', target: r.getAttribute('Target') || ''}; return m; };
+  const tx = el => [...el.getElementsByTagNameNS(NS.a, 't')].map(t => t.textContent).join('');
+  const pres = await xml('ppt/presentation.xml');
+  const prel = await rels('ppt/_rels/presentation.xml.rels');
+  let paths = [];
+  if (pres) for (const s of pres.getElementsByTagNameNS(NS.p, 'sldId')) { const r = prel[s.getAttributeNS(NS.r, 'id')]; if (r) paths.push(resolvePath('ppt/', r.target)); }
+  if (!paths.length) paths = Object.keys(zip.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f)).sort((x, y) => (+x.match(/\d+/)[0]) - (+y.match(/\d+/)[0]));
+  const out = [];
+  out.total = paths.length;
+  for (const [order, path] of paths.entries()) {
+    const doc = await xml(path); if (!doc) continue;
+    if (doc.documentElement.getAttribute('show') === '0') continue;
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    const rel = await rels(dir + '_rels/' + path.slice(dir.length) + '.rels');
+    const sl = {title: '', lines: [], notes: '', images: [], imgBlobs: [], charts: [], order};
+    for (const sp of doc.getElementsByTagNameNS(NS.p, 'sp')) {
+      const ph = sp.getElementsByTagNameNS(NS.p, 'ph')[0]; const type = ph ? (ph.getAttribute('type') || 'body') : '';
+      if (['sldNum','dt','ftr'].includes(type)) continue;
+      const paras = [...sp.getElementsByTagNameNS(NS.a, 'p')].map(p => { const pr = p.getElementsByTagNameNS(NS.a, 'pPr')[0]; return {t: tx(p).trim(), lvl: pr ? +(pr.getAttribute('lvl') || 0) : 0}; }).filter(p => p.t);
+      if (!paras.length) continue;
+      if ((type === 'title' || type === 'ctrTitle') && !sl.title) sl.title = paras.map(p => p.t).join(' ');
+      else sl.lines.push(...paras);
+    }
+    for (const tbl of doc.getElementsByTagNameNS(NS.a, 'tbl')) for (const tr of tbl.getElementsByTagNameNS(NS.a, 'tr')) {
+      const cells = [...tr.getElementsByTagNameNS(NS.a, 'tc')].map(c => tx(c).trim()); if (cells.some(Boolean)) sl.lines.push({t: cells.join(' | '), lvl: 0});
+    }
+    if (!sl.title && sl.lines.length) sl.title = sl.lines.shift().t;
+    for (const blip of doc.getElementsByTagNameNS(NS.a, 'blip')) {
+      const r = rel[blip.getAttributeNS(NS.r, 'embed')]; if (!r) continue;
+      const ip = resolvePath(dir, r.target); const ext = ip.split('.').pop().toLowerCase(); const f = zip.file(ip);
+      if (!f || !MIME[ext] || sl.images.length >= 4) continue;
+      const blob = new Blob([await f.async('arraybuffer')], {type: MIME[ext]});
+      if (blob.size < 3000) continue;
+      sl.images.push(URL.createObjectURL(blob)); if (ext !== 'svg') sl.imgBlobs.push(blob);
+    }
+    for (const r of Object.values(rel)) {
+      if (r.type.endsWith('/chart')) {
+        const cd = await xml(resolvePath(dir, r.target)); if (!cd) continue;
+        const tEl = cd.getElementsByTagNameNS(NS.c, 'title')[0];
+        const pts = el => el ? [...el.getElementsByTagNameNS(NS.c, 'pt')].map(p => ({i: +p.getAttribute('idx'), v: (p.getElementsByTagNameNS(NS.c, 'v')[0] || {}).textContent || ''})) : [];
+        const series = [...cd.getElementsByTagNameNS(NS.c, 'ser')].slice(0, 4).map(s => {
+          const txEl = s.getElementsByTagNameNS(NS.c, 'tx')[0];
+          const cats = pts(s.getElementsByTagNameNS(NS.c, 'cat')[0] || s.getElementsByTagNameNS(NS.c, 'xVal')[0]); const cm = {}; cats.forEach(c => cm[c.i] = c.v);
+          const vals = pts(s.getElementsByTagNameNS(NS.c, 'val')[0] || s.getElementsByTagNameNS(NS.c, 'yVal')[0]);
+          return {name: txEl ? [...txEl.getElementsByTagNameNS(NS.c, 'v')].map(v => v.textContent).join(' ') : '', points: vals.slice(0, 24).map(v => [cm[v.i] != null ? cm[v.i] : String(v.i + 1), v.v])};
+        }).filter(s => s.points.length);
+        if (series.length) sl.charts.push({title: tEl ? tx(tEl) : '', series});
+      } else if (r.type.endsWith('/notesSlide')) {
+        const nd = await xml(resolvePath(dir, r.target)); if (!nd) continue;
+        for (const sp of nd.getElementsByTagNameNS(NS.p, 'sp')) {
+          const ph = sp.getElementsByTagNameNS(NS.p, 'ph')[0];
+          if (ph && ph.getAttribute('type') === 'body') sl.notes += [...sp.getElementsByTagNameNS(NS.a, 'p')].map(tx).join('\n').trim() + '\n';
+        }
+        sl.notes = sl.notes.trim();
+      }
+    }
+    out.push(sl);
+  }
+  return out;
+}
+
+function ensureHolder(){
+  if (!holder) {
+    holder = document.createElement('div'); holder.setAttribute('aria-hidden', 'true');
+    holder.style.cssText = 'position:absolute;left:-30000px;top:0;pointer-events:none';
+    document.body.appendChild(holder);
+  }
+  return holder;
+}
+async function renderPptxVisual(file, slides){
+  setupStatus('Merender tampilan slide…');
+  await loadScript(JSZIP); await loadScript(PPTXR);
+  if (!window.PptxRender) throw new Error('Renderer PPTX tidak termuat');
+  const deck = await window.PptxRender.load(await file.arrayBuffer());
+  const byOrder = deck.count === slides.total;
+  let ok = 0, lastErr = null;
+  for (const [i, sl] of slides.entries()) {
+    setupStatus('Merender slide ' + (i + 1) + ' dari ' + slides.length + '…');
+    try {
+      const el = await deck.render(byOrder ? sl.order : i);
+      sl.el = el; sl.w = deck.W; sl.h = deck.H; sl.ar = deck.W / deck.H; ok++;
+    } catch(e) { console.error(e); lastErr = e; }
+  }
+  if (!ok) throw lastErr || new Error('Tidak ada slide yang berhasil dirender');
+}
+
+const fitRO = new ResizeObserver(es => { for (const e of es) fitSlide(e.target); });
+function fitSlide(c){
+  const sc = c.querySelector(':scope > .scaler'); if (!sc) return;
+  sc.style.transform = 'scale(' + (c.clientWidth / parseFloat(sc.style.width)) + ')';
+}
+function mountSlide(c, sl){
+  c.style.setProperty('--ar', sl.ar || 1.7778);
+  if (sl.el) {
+    c.innerHTML = '';
+    const sc = document.createElement('div'); sc.className = 'scaler';
+    sc.style.width = sl.w + 'px'; sc.style.height = sl.h + 'px';
+    sc.appendChild(sl.el); c.appendChild(sc); fitSlide(c); fitRO.observe(c);
+  } else c.innerHTML = slideHTML(sl);
+}
+async function slideBlob(sl){
+  if (sl.imgBlob) return sl.imgBlob;
+  if (!sl.el) return null;
+  const parent = sl.el.parentNode, next = sl.el.nextSibling;
+  try {
+    await loadScript(H2C);
+    ensureHolder().appendChild(sl.el);
+    const cv = await window.html2canvas(sl.el, {backgroundColor: '#ffffff', scale: 1, logging: false});
+    sl.imgBlob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+    return sl.imgBlob;
+  } catch(e) { return null; }
+  finally { if (parent && sl.el.parentNode !== parent) parent.insertBefore(sl.el, next && next.parentNode === parent ? next : null); }
+}
+
+async function parsePdf(file){
+  setupStatus('Membaca PDF…');
+  await loadScript(PDFJS); await loadScript(PDFW);
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFW;
+  const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+  const N = Math.min(doc.numPages, 80); const out = [];
+  for (let i = 1; i <= N; i++) {
+    setupStatus('Merender halaman ' + i + ' dari ' + N + '…');
+    const pg = await doc.getPage(i); const v0 = pg.getViewport({scale: 1}); const vp = pg.getViewport({scale: 1600 / v0.width});
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({canvasContext: ctx, viewport: vp}).promise;
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
+    const tc = await pg.getTextContent(); let txt = '';
+    for (const it of tc.items) txt += (it.str || '') + (it.hasEOL ? '\n' : ' ');
+    const lines = txt.replace(/[ \t]+/g, ' ').split('\n').map(s => s.trim()).filter(Boolean);
+    out.push({title: lines[0] || '', lines: lines.slice(1).map(t => ({t, lvl: 0})), notes: '', images: [], imgBlobs: [], charts: [], img: URL.createObjectURL(blob), imgBlob: blob, ar: cv.width / cv.height});
+  }
+  return out;
+}
+
+function renderSummary(warn, names){
+  const s = S.slides;
+  const nNotes = s.filter(x => x.notes).length, nImg = s.reduce((a, x) => a + (x.images || []).length, 0), nCh = s.reduce((a, x) => a + (x.charts || []).length, 0);
+  $('#dropTitle').textContent = names; $('#dropSub').textContent = 'Ketuk untuk ganti file.';
+  const box = $('#sum'); box.hidden = false;
+  box.innerHTML = '<strong>' + s.length + ' slide terbaca</strong> <span class="small">· ' + nNotes + ' dengan speaker notes' + (nImg ? ' · ' + nImg + ' gambar' : '') + (nCh ? ' · ' + nCh + ' grafik' : '') + '</span>'
+    + '<ol>' + s.map(x => '<li>' + esc(x.title || '(tanpa judul)') + '</li>').join('') + '</ol>'
+    + (warn ? '<div class="note">' + esc(warn) + '</div>' : '');
+}
+
+/* ---------- slide view ---------- */
+function slideText(sl){
+  let t = 'Title: ' + (sl.title || '(none)') + '\n';
+  if (sl.lines.length) t += 'Text:\n' + sl.lines.map(l => '  '.repeat(Math.min(l.lvl, 3)) + '- ' + l.t).join('\n') + '\n';
+  for (const c of sl.charts || []) t += 'Chart' + (c.title ? ' "' + c.title + '"' : '') + ':\n' + c.series.map(s => '  ' + (s.name || 'Series') + ': ' + s.points.map(p => p[0] + ' = ' + p[1]).join('; ')).join('\n') + '\n';
+  if (sl.notes) t += 'Speaker notes:\n' + sl.notes + '\n';
+  return t.slice(0, 6000);
+}
+function chartHTML(c){
+  const s = c.series[0]; const vals = s.points.map(p => parseFloat(p[1])).filter(v => !isNaN(v));
+  const max = Math.max(1e-9, ...vals.map(Math.abs));
+  return '<div class="ch"><b>' + esc(c.title || s.name || 'Grafik') + '</b>' + s.points.slice(0, 10).map(p => {
+    const v = parseFloat(p[1]); const w = isNaN(v) ? 0 : Math.abs(v) / max * 100;
+    return '<div class="cr"><span style="all:unset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p[0]) + '</span><span style="width:' + w.toFixed(1) + '%"></span><em>' + esc(p[1]) + '</em></div>';
+  }).join('') + '</div>';
+}
+function slideHTML(sl){
+  if (sl.img) return '<img src="' + sl.img + '" alt="Slide ' + sl.n + '">';
+  const side = (sl.charts || []).slice(0, 1).map(chartHTML).join('') + (sl.images || []).slice(0, 2).map(u => '<img src="' + u + '" alt="">').join('');
+  const body = sl.lines.slice(0, 14).map(l => '<li class="l' + Math.min(l.lvl, 3) + '">' + esc(l.t) + '</li>').join('');
+  return '<div class="ps' + (side ? ' two' : '') + '"><h2>' + esc(sl.title || 'Slide ' + sl.n) + '</h2><div class="pb"><ul>' + body + '</ul>' + (side ? '<div class="side">' + side + '</div>' : '') + '</div></div><span class="pnum">' + sl.n + '</span>';
+}
+
+/* ---------- script generation ---------- */
+const LEN = {short: '45–65 words (about 25 seconds spoken)', med: '90–130 words (about 50 seconds spoken)', long: '160–220 words (about 90 seconds spoken)'};
+function scriptPrompt(i){
+  const c = S.cfg, sl = S.slides[i], N = S.slides.length;
+  const outline = S.slides.map(s => s.n + '. ' + (s.title || '(untitled)')).join('\n');
+  const prev = i > 0 && S.slides[i - 1].script ? S.slides[i - 1].script.slice(-400) : '';
+  const lang = c.lang === 'en' ? 'English' : 'Bahasa Indonesia: natural, professional and conversational, the way a good presenter speaks at an Indonesian corporate workshop (address the audience as "Bapak dan Ibu" or "teman-teman", whichever fits the audience)';
+  const role = i === 0 ? 'This is the opening slide: greet the audience briefly, say you are Claude, an AI assistant made by Anthropic, presenting this session' + (c.presenter ? ' together with ' + c.presenter : '') + ', and say what the session covers.'
+    : i === N - 1 ? 'This is the final slide: wrap up with the key takeaway and invite the audience to ask questions.'
+    : 'Do not greet again. Open with a short natural transition into this slide\'s point.';
+  return 'You are Claude, an AI made by Anthropic, presenting a slide deck aloud to a live audience. Write ONLY the words you will speak for slide ' + sl.n + ' of ' + N + '.\n\n'
+    + 'Deck: "' + S.deck + '"\nAudience and occasion: ' + (c.audience || 'not specified') + '\n' + (c.presenter ? 'Human host in the room: ' + c.presenter + '\n' : '')
+    + '\nDeck outline:\n' + outline + '\n\n'
+    + (prev ? 'End of what you said on the previous slide (continue naturally, do not repeat it):\n"' + prev + '"\n\n' : '')
+    + 'Content of slide ' + sl.n + ':\n' + slideText(sl) + '\n'
+    + (c.extra ? 'Extra background from the presenter (use only if relevant to this slide):\n' + c.extra.slice(0, 4000) + '\n\n' : '')
+    + 'Rules:\n- Language: ' + lang + '.\n- Length: ' + LEN[c.len] + '.\n'
+    + '- Spoken prose only: no markdown, bullets, headings, emoji, stage directions or bracketed cues.\n'
+    + '- Explain and connect the points instead of reading the bullets one by one. Use numbers exactly as given. Never invent figures, names or facts that are not on the slide, in the notes or in the background.\n'
+    + '- If a slide image is attached, use it to describe charts and visuals accurately.\n- ' + role + '\n'
+    + '- Write numbers and abbreviations so they sound natural when read aloud.';
+}
+function clean(t){
+  return String(t || '').replace(/\*\*|__|`/g, '').replace(/^\s*(#+|[-*•]|\d+\.)\s+/gm, '').replace(/\[[^\]]{0,40}\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 1900);
+}
+function notesScript(sl){ return clean(sl.notes || [sl.title, ...sl.lines.map(l => l.t)].filter(Boolean).join('. ')); }
+
+function words(t){ return (t.match(/\S+/g) || []).length; }
+function rowMeta(i){
+  const sl = S.slides[i]; const el = document.querySelector('[data-meta="' + i + '"]'); if (!el) return;
+  const w = words(sl.script || ''); const sec = Math.round(w / (2.4 * (+S.cfg.rate || 1)));
+  el.querySelector('.st').textContent = sl.state || (sl.script ? 'Siap' : 'Belum ada naskah');
+  el.querySelector('.st').classList.toggle('err', /^Gagal/.test(sl.state || ''));
+  el.querySelector('.wc').textContent = w + ' kata · ±' + sec + ' dtk';
+}
+function revStatus(){
+  const done = S.slides.filter(s => s.script).length; const tot = S.slides.reduce((a, s) => a + words(s.script || ''), 0);
+  $('#revStatus').textContent = done + ' dari ' + S.slides.length + ' naskah siap · total ±' + Math.round(tot / (2.4 * (+S.cfg.rate || 1)) / 60 * 10) / 10 + ' menit';
+}
+function renderRows(){
+  $('#rows').innerHTML = S.slides.map((sl, i) =>
+    '<div class="srow"><div class="slide" data-thumb="' + i + '"></div>'
+    + '<div><label style="margin:0">Slide ' + sl.n + ': ' + esc(sl.title || '') + '<textarea data-i="' + i + '" rows="6"></textarea></label>'
+    + '<div class="meta" data-meta="' + i + '"><span class="st"></span><span class="wc"></span>' + (sample ? '<button class="link" data-regen="' + i + '">Tulis ulang</button>' : '') + '</div></div></div>').join('');
+  S.slides.forEach((sl, i) => { mountSlide(document.querySelector('[data-thumb="' + i + '"]'), sl); document.querySelector('textarea[data-i="' + i + '"]').value = sl.script || ''; rowMeta(i); });
+  revStatus();
+}
+$('#rows').addEventListener('input', e => { const i = e.target.dataset && e.target.dataset.i; if (i == null) return; S.slides[+i].script = e.target.value; S.slides[+i].state = ''; rowMeta(+i); revStatus(); });
+$('#rows').addEventListener('click', e => { const b = e.target.closest('[data-regen]'); if (b) generate([+b.dataset.regen]); });
+
+async function genOne(i, signal){
+  const sl = S.slides[i]; const ta = document.querySelector('textarea[data-i="' + i + '"]');
+  sl.state = 'Claude sedang menulis…'; rowMeta(i);
+  const opts = {signal, modelTier: 'default', onText: ({text}) => { if (text && text !== 'Thinking...' && ta) ta.value = text; }};
+  if (canImg && S.cfg.useImg) {
+    const b = await slideBlob(sl);
+    const imgs = b ? [b] : (sl.imgBlobs || []).slice(0, 2);
+    if (imgs.length) opts.images = imgs;
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await sample(scriptPrompt(i), opts);
+      sl.script = clean(r.text); sl.state = ''; if (ta) ta.value = sl.script; rowMeta(i); revStatus(); return;
+    } catch(e) {
+      if (signal.aborted) { sl.state = ''; rowMeta(i); return; }
+      if (e && e.code === 'not_granted') { sl.state = 'Gagal: akses Claude ditolak'; rowMeta(i); throw e; }
+      if (e && e.code === 'rate_limited' && attempt === 0) { sl.state = 'Menunggu (dibatasi)…'; rowMeta(i); await sleep(10000); continue; }
+      sl.state = 'Gagal: ' + ((e && (e.message || e.code)) || 'error'); rowMeta(i); return;
+    }
+  }
+}
+async function generate(idx){
+  if (!SET.apiKey) { toast('Isi API key Anthropic dulu di Pengaturan.'); openSettings(); return; }
+  if (S.gen) S.gen.abort();
+  const ac = new AbortController(); S.gen = ac;
+  $('#stopGen').hidden = false; $('#regenAll').disabled = true;
+  try { for (const i of idx) { if (ac.signal.aborted) break; await genOne(i, ac.signal); } }
+  catch(e) { toast('Akses ke Claude tidak diizinkan, jadi naskah memakai speaker notes.'); }
+  if (S.gen === ac) { S.gen = null; $('#stopGen').hidden = true; $('#regenAll').disabled = false; }
+}
+$('#stopGen').addEventListener('click', () => { if (S.gen) S.gen.abort(); });
+$('#regenAll').addEventListener('click', () => generate(S.slides.map((_, i) => i)));
+$('#copyScripts').addEventListener('click', () => {
+  const t = S.slides.map(s => 'Slide ' + s.n + ' — ' + (s.title || '') + '\n' + (s.script || '')).join('\n\n');
+  copyText(t, 'Naskah disalin.');
+});
+
+function show(view){ for (const v of ['setup','review','stage','settings']) $('#' + v).hidden = v !== view; window.scrollTo(0, 0); }
+$('#toReview').addEventListener('click', () => {
+  readCfg(); show('review');
+  if (S.cfg.src === 'claude' && !SET.apiKey) { toast('Isi API key Anthropic dulu, atau pilih "Bacakan speaker notes".'); openSettings(); return; }
+  const useNotes = S.cfg.src === 'notes';
+  if (useNotes) S.slides.forEach(sl => { if (!sl.script) sl.script = notesScript(sl); });
+  renderRows();
+  if (!useNotes) generate(S.slides.map((s, i) => i).filter(i => !S.slides[i].script));
+  else if (!sample && S.cfg.src === 'claude') toast('Claude tidak tersedia, naskah diambil dari speaker notes atau isi slide.');
+});
+$('#back').addEventListener('click', () => { if (S.gen) S.gen.abort(); show('setup'); });
+
+/* ---------- stage ---------- */
+const PLAY = '<path d="M8 5v14l11-7z"/>', PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+const MODES = {idle: 'Siap', presenting: 'Presentasi', paused: 'Jeda', waiting: 'Menunggu slide berikut', listening: 'Mendengarkan', answering: 'Menjawab', qadone: 'Tanya jawab', done: 'Selesai'};
+function paintLive(){
+  $('#sMode').textContent = MODES[S.mode] || '';
+  $('#sLive').classList.toggle('on', ['presenting','listening','answering'].includes(S.mode));
+  const playing = S.mode === 'presenting';
+  $('#playIco').innerHTML = playing ? PAUSE : PLAY; $('#play').setAttribute('aria-label', playing ? 'Jeda' : 'Mulai');
+  $('#askLbl').textContent = S.mode === 'listening' ? 'Selesai bertanya' : 'Tanya';
+}
+function setMode(m){ S.mode = m; paintLive(); }
+function setCap(t, hint){ const c = $('#cap'); c.textContent = t; c.classList.toggle('hint', !!hint); }
+function showSlide(){
+  const sl = S.slides[S.cur];
+  mountSlide($('#slideView'), sl);
+  $('#sCount').textContent = 'Slide ' + sl.n + ' / ' + S.slides.length;
+}
+function splitSentences(t){
+  const parts = String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?…]["'”’)]*)\s+(?=[A-Z0-9"“'‘(À-Ý])/);
+  const out = [];
+  for (const p of parts) { if (!p) continue; if (out.length && out[out.length - 1].length < 30) out[out.length - 1] += ' ' + p; else out.push(p); }
+  return out;
+}
+function stopSpeech(){ S.token++; if (tts) { try { tts.stop(); } catch(e) {} } }
+
+async function playSlide(from){
+  const tok = ++S.token; S.started = true;
+  if (tts) { try { tts.stop(); } catch(e) {} }
+  const sl = S.slides[S.cur]; showSlide();
+  S.lines = splitSentences(sl.script); S.curLine = from || 0;
+  setMode('presenting');
+  if (!S.lines.length) { setCap('', true); return afterSlide(tok); }
+  setCap(S.lines[S.curLine] || '');
+  if (tts) {
+    try {
+      await tts.speak(S.lines.slice(S.curLine).map((t, k) => ({text: t, id: 's' + (S.curLine + k), voice: S.cfg.voice, rate: +S.cfg.rate, language: S.cfg.lang})));
+    } catch(e) {
+      if (tok !== S.token) return;
+      if (e && e.code === 'not_granted') { tts = null; paintChips(); toast('Suara dimatikan oleh penonton; lanjut dengan teks.'); return playSlide(S.curLine); }
+      if (e && e.code === 'rate_limited') toast('Suara sedang dibatasi. Tunggu sebentar lalu tekan Mulai.');
+      setMode('paused'); return;
+    }
+  } else {
+    for (let k = S.curLine; k < S.lines.length; k++) {
+      if (tok !== S.token) return;
+      S.curLine = k; setCap(S.lines[k]); await sleep(Math.max(2000, words(S.lines[k]) * 430 / (+S.cfg.rate || 1)));
+    }
+  }
+  if (tok !== S.token) return;
+  afterSlide(tok);
+}
+function afterSlide(tok){
+  S.curLine = 0;
+  if (S.cur < S.slides.length - 1) {
+    if (S.cfg.auto) { setTimeout(() => { if (tok === S.token && S.mode === 'presenting') { S.cur++; playSlide(0); } }, 1400); }
+    else { setMode('waiting'); setCap('Tekan tombol berikutnya untuk lanjut ke slide berikutnya.', true); }
+  } else { setMode('done'); setCap('Presentasi selesai. Silakan bertanya: tekan Tanya atau ketik pertanyaan.', true); }
+}
+function togglePlay(){
+  if (S.mode === 'presenting') {
+    if (tts && ttsState === 'speaking') { tts.pause(); S.pausedVia = 'tts'; } else { stopSpeech(); S.pausedVia = 'restart'; }
+    setMode('paused');
+  } else if (S.mode === 'paused') {
+    if (S.pausedVia === 'tts' && tts && ttsState === 'paused') { tts.resume(); setMode('presenting'); } else playSlide(S.curLine);
+  } else if (S.mode === 'waiting') { go(1); }
+  else if (S.mode === 'listening' || S.mode === 'answering') { /* ignore */ }
+  else if (S.mode === 'qadone') { resumeAfterQA(); }
+  else if (S.mode === 'done') { S.cur = 0; playSlide(0); }
+  else playSlide(S.curLine);
+}
+function go(d){
+  const n = S.cur + d; if (n < 0 || n >= S.slides.length) return;
+  if (S.mode === 'listening') cancelListening();
+  if (S.qaAc) S.qaAc.abort();
+  if (['listening','answering','qadone'].includes(S.mode)) setMode(S.wasIdle ? 'idle' : 'paused');
+  closeQA(false); stopSpeech(); S.cur = n; S.curLine = 0;
+  if (S.started && S.mode !== 'idle') playSlide(0); else { showSlide(); setCap('Tekan tombol putar untuk membawakan slide ini.', true); }
+}
+$('#toStage').addEventListener('click', () => {
+  if (S.gen) S.gen.abort(); readCfg();
+  $('#autoStage').checked = S.cfg.auto; $('#sDeck').textContent = S.deck;
+  S.cur = 0; S.curLine = 0; S.started = false; setMode('idle');
+  show('stage'); showSlide(); keepAwake(true); setCap('Tekan tombol putar untuk mulai. Geser slide dengan tombol panah, tekan Tanya untuk bertanya.', true);
+});
+$('#exitBtn').addEventListener('click', () => {
+  stopSpeech(); if (dict && S.mode === 'listening') { S.cancelQ = true; dict.stop().catch(() => {}); }
+  closeQA(false); setMode('idle'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  keepAwake(false); show('review'); renderRows();
+});
+$('#fsBtn').addEventListener('click', () => {
+  const el = $('#stage');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Layar penuh tidak didukung di perangkat ini.'));
+});
+$('#play').addEventListener('click', togglePlay);
+$('#prev').addEventListener('click', () => go(-1));
+$('#next').addEventListener('click', () => go(1));
+$('#autoStage').addEventListener('change', e => { S.cfg.auto = e.target.checked; });
+
+/* ---------- Q&A ---------- */
+function renderQ(){
+  const q = $('#qaQ');
+  q.innerHTML = esc(S.qText || '') + (S.qPartial ? ' <span class="part">' + esc(S.qPartial) + '</span>' : '');
+  if (!S.qText && !S.qPartial && S.mode === 'listening') q.innerHTML = '<span class="part">Silakan bertanya…</span>';
+}
+function qaUI(state, q){
+  $('#qa').hidden = false;
+  $('#qaPulse').hidden = !(state === 'listening' || state === 'answering');
+  $('#qaSt').textContent = {listening: 'Claude mendengarkan. Tekan Enter atau tombol Selesai bila sudah.', thinking: 'Claude sedang berpikir…', answering: 'Claude menjawab', done: 'Jawaban Claude'}[state];
+  if (q != null) $('#qaQ').textContent = q;
+  const acts = $('#qaActs');
+  if (state === 'listening') acts.innerHTML = '<button class="btn primary" data-a="finish">Selesai bertanya</button><button class="btn" data-a="cancel">Batal</button>';
+  else if (state === 'done') acts.innerHTML = (dict ? '<button class="btn" data-a="again">Pertanyaan lain</button>' : '') + '<button class="btn primary" data-a="resume">' + (S.wasDone ? 'Tutup' : 'Lanjutkan presentasi') + '</button>';
+  else acts.innerHTML = '<button class="btn" data-a="stop">Hentikan jawaban</button>';
+}
+$('#qaActs').addEventListener('click', e => {
+  const a = e.target.closest('[data-a]'); if (!a) return;
+  const k = a.dataset.a;
+  if (k === 'finish') finishListening();
+  else if (k === 'cancel') cancelListening();
+  else if (k === 'again') startAsk();
+  else if (k === 'resume') resumeAfterQA();
+  else if (k === 'stop') { if (S.qaAc) S.qaAc.abort(); stopSpeech(); qaUI('done'); setMode('qadone'); }
+});
+function noteInterrupt(){
+  if (!['listening','answering','qadone'].includes(S.mode)) { S.resumeLine = S.curLine; S.wasDone = S.mode === 'done'; S.wasIdle = S.mode === 'idle'; }
+}
+function startAsk(){
+  if (!dict) { $('#typedQ').focus(); return; }
+  if (S.mode === 'listening') { finishListening(); return; }
+  if (S.mode === 'answering' && S.qaAc) S.qaAc.abort();
+  noteInterrupt(); stopSpeech();
+  S.qText = ''; S.qPartial = ''; S.stopping = false; S.cancelQ = false;
+  let p;
+  try { p = dict.start(); } catch(e) { p = Promise.reject(e); }
+  setMode('listening'); qaUI('listening'); $('#qaA').textContent = ''; renderQ();
+  Promise.resolve(p).catch(e => {
+    if (S.mode !== 'listening') return;
+    if (e && e.code === 'not_granted') { dict = null; paintChips(); toast('Mikrofon tidak diizinkan. Pakai kolom ketik.'); }
+    else toast('Mikrofon tidak bisa dimulai' + (e && e.code ? ' (' + e.code + ')' : '') + '. Coba lagi atau ketik pertanyaannya.');
+    closeQA(true);
+  });
+}
+async function finishListening(){
+  if (S.mode !== 'listening' || S.stopping) return;
+  S.stopping = true; qaUI('thinking');
+  try { await dict.stop(); } catch(e) {}
+  S.stopping = false;
+  const q = (S.qText + ' ' + (S.qPartial || '')).trim();
+  if (q) ask(q); else { toast('Belum ada pertanyaan yang tertangkap.'); closeQA(true); }
+}
+function cancelListening(){
+  S.cancelQ = true; S.stopping = true;
+  if (dict) dict.stop().catch(() => {}).finally(() => { S.stopping = false; });
+  closeQA(true);
+}
+function closeQA(restoreMode){
+  $('#qa').hidden = true;
+  if (restoreMode && ['listening','answering','qadone'].includes(S.mode)) { setMode(S.wasDone ? 'done' : S.wasIdle ? 'idle' : 'paused'); S.pausedVia = 'restart'; S.curLine = S.resumeLine || 0; }
+}
+function resumeAfterQA(){
+  closeQA(false);
+  if (S.wasDone) { setMode('done'); setCap('Ada pertanyaan lain? Tekan Tanya atau ketik pertanyaan.', true); }
+  else if (S.wasIdle) { setMode('idle'); setCap('Tekan tombol putar untuk membawakan slide ini.', true); }
+  else playSlide(S.resumeLine || 0);
+}
+function deckContext(){
+  return S.slides.map(s => '--- Slide ' + s.n + ' ---\n' + slideText(s) + (s.script ? 'What you said on this slide: ' + s.script + '\n' : '')).join('\n').slice(0, 60000);
+}
+function qaPrompt(q){
+  const c = S.cfg;
+  const hist = S.qa.slice(-4).map(x => 'Q: ' + x.q + '\nA: ' + x.a).join('\n\n');
+  const host = c.presenter || (c.lang === 'en' ? 'the host' : 'host acara');
+  return 'You are Claude, an AI made by Anthropic, presenting the deck "' + S.deck + '" live to an audience' + (c.presenter ? ' together with the human host ' + c.presenter : '') + '. An audience member just asked a question out loud; it was transcribed by speech recognition and may contain small errors. Answer it the way you would say it from the stage.\n'
+    + 'Audience and occasion: ' + (c.audience || 'not specified') + '\nYou are currently on slide ' + (S.cur + 1) + ' of ' + S.slides.length + '.\n\n'
+    + '<deck>\n' + deckContext() + '\n</deck>\n'
+    + (c.extra ? '<background>\n' + c.extra.slice(0, 12000) + '\n</background>\n' : '')
+    + (hist ? '\nEarlier questions in this session:\n' + hist + '\n' : '')
+    + '\nQuestion: "' + q + '"\n\nHow to answer:\n'
+    + '- Base the answer only on the deck and background above. If the answer is not there, say so plainly and say that ' + host + ' will follow up after the session. Never invent numbers, names, dates, policies or commitments.\n'
+    + '- Spoken style: 2 to 5 short sentences, under about 90 words. No markdown, lists, emoji or headings.\n'
+    + '- Answer in ' + (c.lang === 'en' ? 'English' : 'Bahasa Indonesia') + ' unless the question is clearly in another language; then answer in that language.\n'
+    + '- Mention a slide number when it helps people find the point.\n'
+    + '- If the transcription is too unclear to answer, ask one short clarifying question instead of guessing.\n'
+    + '- If asked about an individual\'s personal or confidential data, politely decline and steer back to the topic.\n'
+    + '- Skip long greetings and thanks; get straight to the answer.';
+}
+async function ask(q){
+  if (!SET.apiKey) { noteInterrupt(); stopSpeech(); setMode('answering'); qaUI('done', q); $('#qaA').textContent = 'API key Anthropic belum diisi, jadi Claude belum bisa menjawab. Isi di Pengaturan.'; setMode('qadone'); return; }
+  noteInterrupt(); stopSpeech();
+  if (S.qaAc) S.qaAc.abort();
+  const ac = new AbortController(); S.qaAc = ac; const tok = S.token;
+  setMode('answering'); qaUI('thinking', q); $('#qaA').textContent = '';
+  let spoken = 0, n = 0, lastP = Promise.resolve(), started = false;
+  const push = seg => {
+    seg = seg.trim(); if (!seg || !tts || ac.signal.aborted) return;
+    const p = (started ? tts.add : tts.speak).call(tts, [{text: seg, id: 'a' + (n++), voice: S.cfg.voice, rate: +S.cfg.rate}]);
+    started = true; lastP = p.catch(e => { if (e && e.code === 'rate_limited') toast('Suara dibatasi; jawaban tetap tampil sebagai teks.'); });
+  };
+  try {
+    const r = await sample(qaPrompt(q), {signal: ac.signal, modelTier: 'default', cache: false, onText: ({text}) => {
+      if (ac.signal.aborted || !text || text === 'Thinking...') return;
+      if (tok === S.token) qaUI('answering');
+      $('#qaA').textContent = text;
+      const rest = text.slice(spoken); const ms = [...rest.matchAll(/[.!?…]["'”’)]*\s+(?=\S)/g)];
+      if (ms.length) { const m = ms[ms.length - 1]; const end = m.index + m[0].length; push(rest.slice(0, end)); spoken += end; }
+    }});
+    if (ac.signal.aborted) return;
+    const ans = String(r.text || '').trim(); $('#qaA').textContent = ans;
+    push(ans.slice(spoken));
+    S.qa.push({q, a: ans, slide: S.cur + 1, at: new Date()}); renderLog();
+    await lastP;
+    if (ac.signal.aborted || S.qaAc !== ac) return;
+    qaUI('done'); setMode('qadone');
+  } catch(e) {
+    if (ac.signal.aborted) return;
+    $('#qaA').textContent = e && e.code === 'rate_limited' ? 'Claude sedang dibatasi. Coba lagi beberapa saat lagi.' : e && e.code === 'not_granted' ? 'Akses ke Claude tidak diizinkan di tampilan ini.' : 'Maaf, jawaban gagal dibuat. Coba tanyakan lagi.';
+    qaUI('done'); setMode('qadone');
+  }
+}
+$('#askBtn').addEventListener('click', startAsk);
+$('#typed').addEventListener('submit', e => {
+  e.preventDefault(); const q = $('#typedQ').value.trim(); if (!q) return;
+  $('#typedQ').value = ''; $('#typedQ').blur();
+  if (S.mode === 'listening') cancelListening();
+  ask(q);
+});
+
+function renderLog(){
+  $('#logList').innerHTML = S.qa.length ? S.qa.slice().reverse().map(x => '<div class="it"><small>Slide ' + x.slide + ' · ' + x.at.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'}) + '</small><b>' + esc(x.q) + '</b>' + esc(x.a) + '</div>').join('') : '<p class="small">Belum ada pertanyaan.</p>';
+}
+$('#logBtn').addEventListener('click', () => { $('#log').hidden = !$('#log').hidden; });
+$('#closeLog').addEventListener('click', () => { $('#log').hidden = true; });
+$('#copyLog').addEventListener('click', () => {
+  const t = S.qa.map(x => '[Slide ' + x.slide + '] T: ' + x.q + '\nJ: ' + x.a).join('\n\n');
+  copyText(t || '(kosong)', 'Log disalin.');
+});
+
+document.addEventListener('keydown', e => {
+  if ($('#stage').hidden) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (S.mode === 'listening') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'q' || e.key === 'Q') { e.preventDefault(); finishListening(); }
+    else if (e.key === 'Escape') cancelListening();
+    return;
+  }
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  else if (e.key === ' ' || e.key === 'k') { e.preventDefault(); if (S.mode === 'qadone') resumeAfterQA(); else togglePlay(); }
+  else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); startAsk(); }
+  else if (e.key === 'Escape') { if (S.mode === 'answering') { if (S.qaAc) S.qaAc.abort(); stopSpeech(); qaUI('done'); setMode('qadone'); } else if (!$('#log').hidden) $('#log').hidden = true; }
+});
+}
+</script>
+</body>
+</html>
